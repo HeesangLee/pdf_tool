@@ -2,6 +2,25 @@
 
 Windows와 macOS에서 모두 동작합니다.
 
+## 다운로드
+### 방법 1. ZIP으로 받기 (가장 간단)
+1. 이 페이지 위쪽의 초록색 **[<> Code]** 버튼 → **[Download ZIP]**
+   - 바로 받기: https://github.com/HeesangLee/pdf_tool/archive/refs/heads/main.zip
+2. 받은 `pdf_tool-main.zip`의 압축을 원하는 폴더에 풉니다.
+3. 아래 [실행](#실행) 방법대로 실행합니다.
+
+### 방법 2. git으로 받기 (업데이트가 편함)
+```
+git clone https://github.com/HeesangLee/pdf_tool.git
+cd pdf_tool
+```
+새 버전이 올라오면 폴더에서 `git pull` 한 번으로 최신 버전이 됩니다.
+
+### 방법 3. 실행 파일 받기 (Python 설치 불필요)
+- 오른쪽 **Releases**에 실행 파일이 올라와 있으면 내려받아 바로 실행하세요.
+  - Windows: `PDF_Tool.exe` / macOS: `PDF_Tool.app` (zip)
+- Releases가 비어 있으면 방법 1·2로 받은 뒤 직접 빌드할 수 있습니다 (`build_exe.bat` / `build_mac_app.command`).
+
 ## 실행
 ### Windows
 - `run.bat` 더블클릭 → 필요한 패키지(pypdf, tkinterdnd2)가 없으면 자동 설치 후 실행
