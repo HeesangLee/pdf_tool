@@ -16,10 +16,8 @@ cd pdf_tool
 ```
 새 버전이 올라오면 폴더에서 `git pull` 한 번으로 최신 버전이 됩니다.
 
-### 방법 3. 실행 파일 받기 (Python 설치 불필요)
-- 오른쪽 **Releases**에 실행 파일이 올라와 있으면 내려받아 바로 실행하세요.
-  - Windows: `PDF_Tool.exe` / macOS: `PDF_Tool.app` (zip)
-- Releases가 비어 있으면 방법 1·2로 받은 뒤 직접 빌드할 수 있습니다 (`build_exe.bat` / `build_mac_app.command`).
+### 방법 3. 맥 앱으로 만들기 (선택)
+- 방법 1·2로 받은 뒤 `build_mac_app.command`를 실행하면 `dist/PDF_Tool.app`이 만들어집니다.
 
 ## 실행
 ### Windows
@@ -46,7 +44,6 @@ python pdf_tool_gui.py
 | `pdf_tool_gui.py` | GUI (tkinter + 끌어다 놓기) |
 | `pdf_core.py` | 합치기/나누기 핵심 기능 (GUI 없이 다른 스크립트에서 import 가능) |
 | `run.bat` | (Windows) 패키지 확인·설치 후 실행 |
-| `build_exe.bat` | (Windows) PyInstaller로 `dist\PDF_Tool.exe` 단일 실행파일 생성 |
 | `run_mac.command` | (macOS) 가상환경 준비 후 실행 |
 | `build_mac_app.command` | (macOS) PyInstaller로 `dist/PDF_Tool.app` 생성 |
 | `requirements.txt` | pypdf, tkinterdnd2 |
@@ -68,4 +65,4 @@ python pdf_tool_gui.py
 ## 참고
 - 암호가 걸린 PDF는 열 수 없다고 표시됩니다 (보기 암호 없이 열리는 PDF는 처리됨).
 - tkinterdnd2가 없으면 끌어다 놓기만 꺼지고 버튼으로는 그대로 사용할 수 있습니다.
-- exe는 Windows에서, .app은 맥에서 각각 빌드해야 합니다 (교차 빌드 불가).
+- .app은 맥에서만 빌드할 수 있습니다.
