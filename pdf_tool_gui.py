@@ -26,6 +26,16 @@ except Exception:  # 패키지가 없거나 tkdnd 로드 실패
 
 APP_TITLE = "PDF 합치기 · 나누기"
 PAD = 6
+IS_WIN = sys.platform.startswith("win")
+IS_MAC = sys.platform == "darwin"
+
+# 운영체제별 한글 글꼴·테마
+if IS_WIN:
+    UI_FONT, BASE_SIZE, THEME = "맑은 고딕", 9, "vista"
+elif IS_MAC:
+    UI_FONT, BASE_SIZE, THEME = "Apple SD Gothic Neo", 13, "aqua"
+else:
+    UI_FONT, BASE_SIZE, THEME = "Noto Sans CJK KR", 10, "clam"
 
 
 def open_folder(path: str) -> None:
@@ -52,10 +62,10 @@ class App:
 
         style = ttk.Style()
         try:
-            style.theme_use("vista" if sys.platform.startswith("win") else "clam")
+            style.theme_use(THEME)
         except tk.TclError:
             pass
-        style.configure("Accent.TButton", font=("맑은 고딕", 10, "bold"), padding=(14, 6))
+        style.configure("Accent.TButton", font=(UI_FONT, BASE_SIZE + 1, "bold"), padding=(14, 6))
         style.configure("Treeview", rowheight=24)
 
         self._build_bottom()  # 진행률·로그를 먼저 아래쪽에 고정
@@ -83,7 +93,7 @@ class App:
         log_frame = ttk.Frame(bottom)
         log_frame.pack(fill="both", expand=True, pady=(PAD, 0))
         self.log_text = tk.Text(log_frame, height=5, wrap="word", state="disabled",
-                                font=("맑은 고딕", 9))
+                                font=(UI_FONT, BASE_SIZE))
         sb = ttk.Scrollbar(log_frame, command=self.log_text.yview)
         self.log_text.configure(yscrollcommand=sb.set)
         self.log_text.pack(side="left", fill="both", expand=True)
@@ -185,7 +195,8 @@ class App:
             ("center", "w", "center", "center", "w"),
         )
         self.m_tree.bind("<Double-1>", self._m_edit_range)
-        self.m_tree.bind("<Delete>", lambda e: self._m_remove())
+        for key in ("<Delete>", "<BackSpace>"):  # 맥의 delete 키는 BackSpace
+            self.m_tree.bind(key, lambda e: self._m_remove())
         self._register_drop(self.m_tree, self._m_add_paths)
         self._register_drop(t, self._m_add_paths)
 
@@ -402,7 +413,8 @@ class App:
             (260, 70, 480),
             ("w", "center", "w"),
         )
-        self.s_tree.bind("<Delete>", lambda e: self._s_remove())
+        for key in ("<Delete>", "<BackSpace>"):  # 맥의 delete 키는 BackSpace
+            self.s_tree.bind(key, lambda e: self._s_remove())
         self._register_drop(self.s_tree, self._s_add_paths)
         self._register_drop(t, self._s_add_paths)
 
@@ -567,7 +579,7 @@ class App:
 
 
 def main():
-    if sys.platform.startswith("win"):
+    if IS_WIN:
         try:
             import ctypes
             ctypes.windll.shcore.SetProcessDpiAwareness(1)  # 고해상도 화면에서 흐릿함 방지
