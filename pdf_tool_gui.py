@@ -73,11 +73,14 @@ class App:
         self.nb.pack(fill="both", expand=True, padx=PAD, pady=(PAD, 0))
         self.merge_tab = ttk.Frame(self.nb, padding=PAD)
         self.split_tab = ttk.Frame(self.nb, padding=PAD)
+        self.convert_tab = ttk.Frame(self.nb, padding=PAD)
         self.nb.add(self.merge_tab, text="  PDF 합치기  ")
         self.nb.add(self.split_tab, text="  PDF 나누기  ")
+        self.nb.add(self.convert_tab, text="  PDF 변환 (Word·SVG)  ")
 
         self._build_merge_tab()
         self._build_split_tab()
+        self._build_convert_tab()
 
         if not DND_OK:
             self.log("※ tkinterdnd2가 설치되지 않아 끌어다 놓기는 꺼져 있습니다. "
@@ -129,7 +132,7 @@ class App:
         self.root.after(100, self._poll_queue)
 
     def _set_buttons_state(self, state: str):
-        for b in (self.merge_btn, self.split_btn):
+        for b in (self.merge_btn, self.split_btn, self.convert_btn):
             b.configure(state=state)
 
     def _run_bg(self, func):
@@ -574,6 +577,181 @@ class App:
             self.msg_q.put(("done", ("나누기 완료",
                                      f"{len(files)}개 PDF → {total_created}개 파일 생성",
                                      last_dir)))
+
+        self._run_bg(job)
+
+    # ================================================================ 변환 탭
+    def _build_convert_tab(self):
+        t = self.convert_tab
+        hint = "변환할 PDF를 아래 목록에 끌어다 놓거나 [파일 추가]/[폴더 추가]를 누르세요. 여러 파일을 한 번에 변환할 수 있습니다."
+        ttk.Label(t, text=hint, foreground="#555", wraplength=900).pack(anchor="w", pady=(0, PAD))
+
+        mid = ttk.Frame(t)
+        tree_frame, self.c_tree = self._make_tree(
+            mid,
+            ("name", "pages", "path"),
+            ("파일명", "쪽수", "경로"),
+            (260, 70, 480),
+            ("w", "center", "w"),
+        )
+        for key in ("<Delete>", "<BackSpace>"):
+            self.c_tree.bind(key, lambda e: self._c_remove())
+        self._register_drop(self.c_tree, self._c_add_paths)
+        self._register_drop(t, self._c_add_paths)
+
+        btns = ttk.Frame(mid, padding=(PAD, 0, 0, 0))
+        btns.pack(side="right", fill="y")
+        tree_frame.pack(side="left", fill="both", expand=True)
+        for text, cmd in (
+            ("파일 추가", self._c_add_files),
+            ("폴더 추가", self._c_add_folder),
+            (None, None),
+            ("선택 삭제", self._c_remove),
+            ("모두 지우기", lambda: self.c_tree.delete(*self.c_tree.get_children())),
+        ):
+            if text is None:
+                ttk.Separator(btns).pack(fill="x", pady=PAD)
+            else:
+                ttk.Button(btns, text=text, command=cmd, width=14).pack(fill="x", pady=1)
+
+        # 변환 형식
+        fmt = ttk.LabelFrame(t, text="변환 형식", padding=PAD)
+        fmt.columnconfigure(0, weight=1)
+        self.c_format = tk.StringVar(value="docx")
+        self.c_text_path = tk.BooleanVar(value=True)
+        self.c_ranges = tk.StringVar()
+        ttk.Radiobutton(fmt, text="Word 문서 (.docx)  — PDF 하나당 Word 파일 1개", value="docx",
+                        variable=self.c_format).grid(row=0, column=0, sticky="w")
+        ttk.Label(fmt, text="     문서로 만든 PDF는 잘 바뀌지만 레이아웃이 일부 어긋날 수 있고, 스캔 PDF는 그림으로만 들어갑니다.",
+                  foreground="#555").grid(row=1, column=0, sticky="w")
+        ttk.Radiobutton(fmt, text="SVG 그림 (.svg)  — 페이지마다 SVG 파일 1개", value="svg",
+                        variable=self.c_format).grid(row=2, column=0, sticky="w", pady=(4, 0))
+        ttk.Checkbutton(fmt, text="글자를 윤곽선(도형)으로 변환 — 글꼴 없는 PC에서도 똑같이 보임 (끄면 글자 편집 가능)",
+                        variable=self.c_text_path).grid(row=3, column=0, sticky="w", padx=(22, 0))
+        r = ttk.Frame(fmt)
+        r.grid(row=4, column=0, sticky="w", pady=(PAD, 0))
+        ttk.Label(r, text="페이지 범위:").pack(side="left")
+        ttk.Entry(r, textvariable=self.c_ranges, width=30).pack(side="left", padx=(4, 0))
+        ttk.Label(r, text="비우면 전체.  예: 1-3, 5", foreground="#555").pack(side="left", padx=(PAD, 0))
+
+        # 저장 설정
+        out = ttk.LabelFrame(t, text="저장 설정", padding=PAD)
+        out.columnconfigure(1, weight=1)
+        self.c_out_mode = tk.StringVar(value="same")
+        self.c_out_dir = tk.StringVar()
+        ttk.Radiobutton(out, text="원본과 같은 폴더에 저장 (SVG는 '파일명_svg' 폴더를 만들어 저장)", value="same",
+                        variable=self.c_out_mode).grid(row=0, column=0, columnspan=3, sticky="w")
+        ttk.Radiobutton(out, text="지정 폴더:", value="custom",
+                        variable=self.c_out_mode).grid(row=1, column=0, sticky="w")
+        dir_ent = ttk.Entry(out, textvariable=self.c_out_dir)
+        dir_ent.grid(row=1, column=1, sticky="ew", padx=(4, 0))
+        dir_ent.bind("<FocusIn>", lambda e: self.c_out_mode.set("custom"))
+        self._register_drop(dir_ent, self._c_drop_out_dir)
+        ttk.Button(out, text="찾아보기", command=self._c_browse_dir).grid(row=1, column=2, padx=(PAD, 0))
+        self.c_overwrite = tk.BooleanVar(value=False)
+        ttk.Checkbutton(out, text="같은 이름 파일이 있으면 덮어쓰기 (끄면 '이름 (1)'로 저장)",
+                        variable=self.c_overwrite).grid(row=2, column=0, columnspan=3, sticky="w", pady=(PAD, 0))
+
+        self.convert_btn = ttk.Button(t, text="변환하기", style="Accent.TButton", command=self._c_run)
+        self.convert_btn.pack(side="bottom", anchor="e", pady=(PAD, 0))
+        out.pack(side="bottom", fill="x", pady=(PAD, 0))
+        fmt.pack(side="bottom", fill="x", pady=(PAD, 0))
+        mid.pack(side="top", fill="both", expand=True)
+
+        missing = core.conversion_missing()
+        if missing:
+            self.log("※ 변환 기능에 필요한 패키지가 없습니다: " + ", ".join(missing)
+                     + "  →  'pip install -r requirements.txt' 후 다시 실행하세요.")
+
+    def _c_add_paths(self, paths):
+        files = core.collect_pdfs(paths, recursive=self.m_recursive.get())
+        existing = {os.path.normcase(self.c_tree.set(i, "path")) for i in self.c_tree.get_children()}
+        added = 0
+        for f in files:
+            if os.path.normcase(f) in existing:
+                continue
+            self.c_tree.insert("", "end", values=(Path(f).name, self._pages_text(f), f))
+            added += 1
+        self.log(f"변환 목록에 {added}개 추가" if added else "추가할 PDF가 없습니다.")
+
+    def _c_add_files(self):
+        files = filedialog.askopenfilenames(title="변환할 PDF 선택", filetypes=[("PDF", "*.pdf"), ("모든 파일", "*.*")])
+        if files:
+            self._c_add_paths(files)
+
+    def _c_add_folder(self):
+        d = filedialog.askdirectory(title="PDF가 있는 폴더 선택")
+        if d:
+            self._c_add_paths([d])
+
+    def _c_remove(self):
+        for iid in self.c_tree.selection():
+            self.c_tree.delete(iid)
+
+    def _c_browse_dir(self):
+        d = filedialog.askdirectory(title="저장할 폴더 선택")
+        if d:
+            self.c_out_dir.set(d)
+            self.c_out_mode.set("custom")
+
+    def _c_drop_out_dir(self, paths):
+        for p in paths:
+            p = Path(p)
+            self.c_out_dir.set(str(p if p.is_dir() else p.parent))
+            self.c_out_mode.set("custom")
+            return
+
+    def _c_run(self):
+        missing = core.conversion_missing()
+        if missing:
+            messagebox.showerror(APP_TITLE, "변환에 필요한 패키지가 설치되지 않았습니다: " + ", ".join(missing)
+                                 + "\n\n명령 창에서 'pip install -r requirements.txt'를 실행한 뒤 다시 시도하세요.")
+            return
+        files = [self.c_tree.set(i, "path") for i in self.c_tree.get_children()]
+        if not files:
+            messagebox.showinfo(APP_TITLE, "변환할 PDF를 추가하세요.")
+            return
+        fmt = self.c_format.get()
+        ranges = self.c_ranges.get()
+        if ranges.strip():
+            for i in self.c_tree.get_children():
+                pages = self.c_tree.set(i, "pages")
+                if pages.isdigit():
+                    try:
+                        core.parse_ranges(ranges, int(pages))
+                    except ValueError as e:
+                        messagebox.showwarning(APP_TITLE, f"{self.c_tree.set(i, 'name')}: {e}")
+                        return
+        out_mode = self.c_out_mode.get()
+        custom_dir = self.c_out_dir.get().strip()
+        if out_mode == "custom" and not custom_dir:
+            messagebox.showwarning(APP_TITLE, "저장할 폴더를 지정하세요.")
+            return
+        text_as_path = self.c_text_path.get()
+        overwrite = self.c_overwrite.get()
+
+        def job():
+            ok = 0
+            last_dir = ""
+            self.log(f"변환 시작: {len(files)}개 파일 → {'Word' if fmt == 'docx' else 'SVG'}")
+            for idx, f in enumerate(files, 1):
+                src = Path(f)
+                base = Path(custom_dir) if out_mode == "custom" else src.parent
+                try:
+                    if fmt == "docx":
+                        target = core.unique_path(base / f"{src.stem}.docx", overwrite)
+                        core.convert_to_docx(f, str(target), ranges=ranges, log=self.log)
+                        last_dir = str(target.parent)
+                    else:
+                        out_dir = base / f"{src.stem}_svg" if out_mode == "same" else base
+                        core.convert_to_svg(f, str(out_dir), ranges=ranges, text_as_path=text_as_path,
+                                            overwrite=overwrite, log=self.log)
+                        last_dir = str(out_dir)
+                    ok += 1
+                except Exception as e:  # 한 파일이 실패해도 나머지는 계속
+                    self.log(f"실패: {src.name} - {e}")
+                self.msg_q.put(("progress", (idx, len(files))))
+            self.msg_q.put(("done", ("변환 완료", f"{len(files)}개 중 {ok}개 변환 성공", last_dir)))
 
         self._run_bg(job)
 

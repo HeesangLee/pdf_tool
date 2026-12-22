@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 set PY=python
 where py >nul 2>nul && set PY=py
-%PY% -c "import pypdf, tkinterdnd2" >nul 2>nul
+%PY% -c "import pypdf, tkinterdnd2, pymupdf, pdf2docx" >nul 2>nul
 if errorlevel 1 (
     echo Installing required packages...
     %PY% -m pip install -r requirements.txt

@@ -1,2 +1,4 @@
 pypdf>=4.0
 tkinterdnd2>=0.4
+pymupdf>=1.23
+pdf2docx>=0.5.6

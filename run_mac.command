@@ -19,7 +19,7 @@ if [ ! -x ".venv/bin/python" ]; then
     echo "처음 실행: 가상환경을 만들고 패키지를 설치합니다..."
     "$PY" -m venv .venv || { read -r -p "가상환경 생성 실패. 엔터를 누르면 닫힙니다..." _; exit 1; }
 fi
-if ! .venv/bin/python -c "import pypdf, tkinterdnd2" >/dev/null 2>&1; then
+if ! .venv/bin/python -c "import pypdf, tkinterdnd2, pymupdf, pdf2docx" >/dev/null 2>&1; then
     .venv/bin/python -m pip install -q --upgrade pip
     .venv/bin/python -m pip install -r requirements.txt || {
         read -r -p "패키지 설치 실패. 인터넷 연결을 확인하세요. 엔터를 누르면 닫힙니다..." _; exit 1; }

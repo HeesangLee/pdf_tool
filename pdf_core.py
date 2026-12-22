@@ -195,3 +195,104 @@ def split_pdf(
         created.append(str(target))
     log(f"{Path(path).name}: {total}쪽 → {len(created)}개 파일  ({out})")
     return created
+
+
+# ---------------------------------------------------------------- 변환 (Word / SVG)
+# 변환 기능은 PyMuPDF(pymupdf)와 pdf2docx가 필요하다. 없으면 합치기·나누기는 그대로 쓸 수 있다.
+def conversion_missing() -> list[str]:
+    """설치되지 않은 변환용 패키지 이름 목록."""
+    missing = []
+    try:
+        import pymupdf  # noqa: F401
+    except ImportError:
+        try:
+            import fitz  # noqa: F401  (구버전 PyMuPDF)
+        except ImportError:
+            missing.append("pymupdf")
+    try:
+        import pdf2docx  # noqa: F401
+    except ImportError:
+        missing.append("pdf2docx")
+    return missing
+
+
+def _pymupdf():
+    try:
+        import pymupdf
+    except ImportError:
+        import fitz as pymupdf  # type: ignore
+    return pymupdf
+
+
+def _open_mupdf(path: str, password: str = ""):
+    doc = _pymupdf().open(path)
+    if doc.needs_pass and not doc.authenticate(password):
+        doc.close()
+        raise ValueError(f"암호가 걸린 PDF입니다: {Path(path).name}")
+    return doc
+
+
+def convert_to_svg(
+    path: str,
+    out_dir: str,
+    ranges: str = "",
+    text_as_path: bool = True,
+    overwrite: bool = False,
+    log: Log = _noop,
+) -> list[str]:
+    """PDF의 각 페이지를 SVG 파일로 저장. ranges가 비면 전체 페이지."""
+    doc = _open_mupdf(path)
+    try:
+        total = doc.page_count
+        pages = [i for g in parse_ranges(ranges, total) for i in g]
+        out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        width = len(str(total))
+        name = Path(path).stem
+        created = []
+        for i in pages:
+            svg = doc[i].get_svg_image(text_as_path=text_as_path)
+            target = unique_path(out / f"{name}_p{i + 1:0{width}d}.svg", overwrite)
+            target.write_text(svg, encoding="utf-8")
+            created.append(str(target))
+        log(f"{Path(path).name}: SVG {len(created)}개 저장  ({out})")
+        return created
+    finally:
+        doc.close()
+
+
+def convert_to_docx(
+    path: str,
+    out_path: str,
+    ranges: str = "",
+    log: Log = _noop,
+) -> str:
+    """PDF를 Word(.docx)로 변환. 레이아웃은 근사치이며, 스캔 PDF는 그림으로만 들어간다."""
+    import logging
+
+    from pdf2docx import Converter
+
+    total = page_count(path)
+    pages = None if not ranges.strip() else [i for g in parse_ranges(ranges, total) for i in g]
+    doc = _open_mupdf(path)
+    try:
+        check = pages if pages is not None else range(total)
+        has_text = any(doc[i].get_text("text").strip() for i in check)
+    finally:
+        doc.close()
+    if not has_text:
+        log(f"주의: {Path(path).name}에는 글자 정보가 없습니다(스캔본 등). Word에는 그림으로만 들어갑니다.")
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    logging.disable(logging.INFO)  # pdf2docx의 페이지별 진행 로그 숨김
+    try:
+        cv = Converter(path)
+        try:
+            cv.convert(str(out), pages=pages)
+        finally:
+            cv.close()
+    finally:
+        logging.disable(logging.NOTSET)
+    n = total if pages is None else len(pages)
+    log(f"{Path(path).name}: Word 변환 완료 ({n}쪽)  →  {out}")
+    return str(out)

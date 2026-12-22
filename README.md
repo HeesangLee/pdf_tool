@@ -21,7 +21,7 @@ cd pdf_tool
 
 ## 실행
 ### Windows
-- `run.bat` 더블클릭 → 필요한 패키지(pypdf, tkinterdnd2)가 없으면 자동 설치 후 실행
+- `run.bat` 더블클릭 → 필요한 패키지(pypdf, tkinterdnd2, pymupdf, pdf2docx)가 없으면 자동 설치 후 실행
 - 필요: Python 3.9 이상 (기본 설치에 tkinter 포함)
 
 ### macOS
@@ -46,7 +46,7 @@ python pdf_tool_gui.py
 | `run.bat` | (Windows) 패키지 확인·설치 후 실행 |
 | `run_mac.command` | (macOS) 가상환경 준비 후 실행 |
 | `build_mac_app.command` | (macOS) PyInstaller로 `dist/PDF_Tool.app` 생성 |
-| `requirements.txt` | pypdf, tkinterdnd2 |
+| `requirements.txt` | pypdf, tkinterdnd2, pymupdf, pdf2docx |
 
 ## 합치기 탭
 - 파일·폴더를 목록에 끌어다 놓기, 또는 [파일 추가]/[폴더 추가]
@@ -62,7 +62,18 @@ python pdf_tool_gui.py
 - 파일명 규칙: `{name}` 원본이름, `{part}` 순번(01, 02…), `{pages}` 쪽(3 또는 3-5),
   `{start}` / `{end}` 시작/끝쪽. 기본값 `{name}_p{pages}` → `보고서_p03.pdf`, `보고서_p04-06.pdf`
 
+## 변환 탭 (Word · SVG)
+- 여러 PDF를 한 번에 변환, 페이지 범위 지정 가능 (비우면 전체)
+- **Word (.docx)**: PDF 하나당 Word 파일 1개
+  - 워드·한글 등으로 만든 PDF는 문단·표·그림이 잘 옮겨지지만, 다단·글상자·복잡한 표는 위치가 어긋날 수 있습니다.
+  - 스캔한 PDF(글자 정보 없음)는 그림으로만 들어가며, 로그에 안내가 표시됩니다 (OCR 미지원).
+- **SVG (.svg)**: 페이지마다 SVG 파일 1개 (`파일명_p01.svg` …), 벡터 그대로 저장
+  - "글자를 윤곽선으로 변환"을 켜면 글꼴이 없는 PC에서도 똑같이 보이고, 끄면 SVG 안의 글자를 편집할 수 있습니다.
+- 저장: 원본과 같은 폴더(SVG는 `파일명_svg` 폴더) 또는 지정 폴더
+
 ## 참고
 - 암호가 걸린 PDF는 열 수 없다고 표시됩니다 (보기 암호 없이 열리는 PDF는 처리됨).
 - tkinterdnd2가 없으면 끌어다 놓기만 꺼지고 버튼으로는 그대로 사용할 수 있습니다.
 - .app은 맥에서만 빌드할 수 있습니다.
+- 변환 기능의 패키지(pymupdf, pdf2docx)가 없으면 변환 탭만 동작하지 않고 합치기·나누기는 그대로 쓸 수 있습니다.
+- 변환 기능은 [PyMuPDF](https://github.com/pymupdf/PyMuPDF)(AGPL-3.0)를 사용합니다. 이 프로그램을 수정해 배포할 때는 AGPL 조건을 확인하세요.
